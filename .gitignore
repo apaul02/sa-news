@@ -18,7 +18,8 @@
 /out/
 
 # production
-/build
+/build4
+apikey.json
 
 # misc
 .DS_Store

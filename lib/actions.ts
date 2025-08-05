@@ -1,11 +1,13 @@
 "use server"
 
 import axios from "axios"
-import { News } from "./types";
+import { DrizzleNews, GNewsType } from "./types";
+import { MUTATIONS } from "./db/queries";
+import { LanguageServiceClient } from "@google-cloud/language";
 
 type GNewsResponse = {
   totalArticles: number;
-  articles: News[]
+  articles: GNewsType[]
 }
 
 export async function getNews() {
@@ -13,5 +15,63 @@ export async function getNews() {
   if (res.status !== 200) {
     throw new Error("Failed to fetch news");
   }
-  return res.data.articles;
+
+  const transformedArticles: DrizzleNews[] = res.data.articles.map(articles => {
+    return {
+      id: articles.id,
+      title: articles.title,
+      description: articles.description,
+      content: articles.content,
+      url: articles.url,
+      image: articles.image,
+      publishedAt: articles.publishedAt,
+      sourceId: articles.source.id,
+      sourceName: articles.source.name,
+      sourceUrl: articles.source.url
+    };
+  })
+  return transformedArticles;
+}
+
+export async function insertNewsIntoDB(newsData: DrizzleNews[]) {
+  try {
+    const result = await MUTATIONS.insertTransformedNews(newsData);
+    return result;
+  }catch (error) {
+    console.error("Error inserting news into DB:", error);
+    throw new Error("Failed to insert news into database");
+  }
+}
+
+export async function analyseNews(newsData: DrizzleNews[]) {
+  const languageClient = new LanguageServiceClient({
+    projectId: process.env.GOOGLE_PROJECT_ID,
+    credentials: {
+      private_key: process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, "\n"),
+      client_email: process.env.GOOGLE_CLIENT_EMAIL
+    }
+  })
+  const processedArticles = [];
+  for (const article of newsData) {
+    const textToAnalyze = `${article.title}\n${article.description}`;
+
+    const [result] = await languageClient.analyzeSentiment({
+      document: {
+        content: textToAnalyze,
+        type: "PLAIN_TEXT",
+      }
+    })
+
+    const sentimentScore = result.documentSentiment?.score ?? 0;
+    const sentimentMagnitude = result.documentSentiment?.magnitude ?? 0;
+
+    processedArticles.push({
+      ...article,
+      sentimentScore,
+      sentimentMagnitude
+    });
+
+    return processedArticles;
+
+  }
 }

@@ -1,4 +1,6 @@
-export interface News {
+import { news } from "./db/schema";
+
+export interface GNewsType {
   id: string;
   title: string;
   description: string;
@@ -12,3 +14,6 @@ export interface News {
     url: string;
   };
 }
+
+export type DrizzleNews = typeof news.$inferSelect;
+

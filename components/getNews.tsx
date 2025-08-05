@@ -1,12 +1,13 @@
 "use client";
 
-import { getNews } from "@/lib/actions";
+import { analyseNews, getNews, insertNewsIntoDB } from "@/lib/actions";
 import { Button } from "./ui/button";
 import { useState } from "react";
-import { News } from "@/lib/types";
+import { DrizzleNews } from "@/lib/types";
 
 export function GetNews() {
-  const [news, setNews] = useState<News[]>([]);
+  const [news, setNews] = useState<DrizzleNews[]>([]);
+  const [newsWithSentiment, setNewsWithSentiment] = useState<(DrizzleNews & { sentimentScore: number; sentimentMagnitude: number })[]>([]);
   const handleGetNews = async () => {
     const response = await getNews();
     if (!response) {
@@ -16,21 +17,59 @@ export function GetNews() {
     console.log("News articles:", response);
     setNews(response);
   }
+  const sendNewsToDB = async () => {
+    try {
+      const result = await insertNewsIntoDB(news);
+      console.log("News inserted into DB:", result);
+    }catch (error) {
+      console.error("Error inserting news into DB:", error);
+    }
+  }
+
+  const handleAnalyseNews = async () => {
+    try {
+      const processedNews = await analyseNews(news);
+      console.log("Processed news with sentiment:", processedNews);
+      if (processedNews) {
+        setNewsWithSentiment(processedNews);
+      }
+    } catch (error) {
+      console.error("Error analyzing news:", error);
+    }
+  }
   return (
     <div>
       <Button onClick={handleGetNews}>Get News</Button>
-      {news.length > 0 && (
-        <div className="mt-4">
-          {news.map((article) => (
-            <div key={article.id} className="mb-4 p-4 border rounded">
-              <h2 className="text-xl font-bold">{article.title}</h2>
-              <p>{article.description}</p>
-              <a href={article.url} target="_blank" rel="noopener noreferrer" className="text-blue-500">Read more</a>
-              {article.image && <img src={article.image} alt={article.title} className="mt-2 w-full h-auto" />}
-            </div>
-          ))}
-        </div>
-      )}
+      <Button onClick={sendNewsToDB} disabled={news.length === 0}>Send News to DB</Button>
+      <Button onClick={handleAnalyseNews} disabled={news.length === 0}>Analyse News</Button>
+      {
+        news.length > 0 && (
+          <ul>
+            {news.map((article) => (
+              <li key={article.id}>
+                <h3>{article.title}</h3>
+                <p>{article.description}</p>
+                <a href={article.url} target="_blank" rel="noopener noreferrer">Read more</a>
+              </li>
+            ))}
+          </ul>
+        )
+      }
+      {
+        newsWithSentiment.length > 0 && (
+          <ul>
+            {newsWithSentiment.map((article) => (
+              <li key={article.id}>
+                <h3>{article.title}</h3>
+                <p>{article.description}</p>
+                <p>Sentiment Score: {article.sentimentScore}</p>
+                <p>Sentiment Magnitude: {article.sentimentMagnitude}</p>
+                <a href={article.url} target="_blank" rel="noopener noreferrer">Read more</a>
+              </li>
+            ))}
+          </ul>
+        )
+      }
     </div>
   )
 }
