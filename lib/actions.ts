@@ -51,7 +51,8 @@ export async function analyseNews(newsData: DrizzleNews[]) {
       client_email: process.env.GOOGLE_CLIENT_EMAIL
     }
   })
-  const processedArticles = [];
+  // Collect all processed articles, including sentiment fields
+  const processedArticles: (DrizzleNews & { sentimentScore: number; sentimentMagnitude: number })[] = [];
   for (const article of newsData) {
     const textToAnalyze = `${article.title}\n${article.description}`;
 
@@ -70,8 +71,7 @@ export async function analyseNews(newsData: DrizzleNews[]) {
       sentimentScore,
       sentimentMagnitude
     });
-
-    return processedArticles;
-
+    console.log(`Processed article: ${article.title}, Sentiment Score: ${sentimentScore}, Magnitude: ${sentimentMagnitude}`);
   }
+  return processedArticles;
 }
